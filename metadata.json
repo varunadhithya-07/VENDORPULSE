@@ -1,0 +1,6 @@
+{
+  "name": "VendorPulse — Intelligent Vendor Risk Management Platform",
+  "description": "Enterprise vendor management, work distribution, milestone tracking, contract expiry alerts, payment ledgers, two-way reviews, and rule-based vendor risk scoring.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
