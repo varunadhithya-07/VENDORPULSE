@@ -620,6 +620,25 @@ vendorRouter.get('/reviews', async (req: AuthRequest, res) => {
         ),
       }));
 
+    const statusOrder: Record<string, number> = {
+      'Under Review': 0,
+      'In Progress': 1,
+      Delayed: 2,
+      'Not Started': 3,
+    };
+
+    const upcomingProjects = myProjects
+      .filter((p) => p.status !== 'Completed')
+      .sort((a, b) => (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9))
+      .map((p) => ({
+        id: p.id,
+        projectCode: p.projectCode,
+        projectName: p.projectName,
+        status: p.status,
+        completionPercentage: p.completionPercentage,
+        companyName: compMap.get(p.companyId)?.companyName ?? 'Company',
+      }));
+
     res.json({
       reviews: allReviews.map((r) => ({
         ...r,
@@ -627,6 +646,7 @@ vendorRouter.get('/reviews', async (req: AuthRequest, res) => {
         companyName: compMap.get(r.companyId)?.companyName ?? 'Company',
       })),
       eligibleProjects,
+      upcomingProjects,
     });
   } catch (error) {
     console.error('Get vendor reviews error:', error);

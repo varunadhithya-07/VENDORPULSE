@@ -187,7 +187,9 @@ export function VendorPortal({
           {activeTab === 'notifications' && (
             <VendorNotifications onToast={onToast} onUnreadChange={setUnreadCount} />
           )}
-          {activeTab === 'reviews' && <VendorReviews onToast={onToast} />}
+          {activeTab === 'reviews' && (
+            <VendorReviews onToast={onToast} onNavigate={setActiveTab} />
+          )}
           {activeTab === 'profile' && (
             <VendorProfileView onToast={onToast} onVendorUpdated={onUserProfileUpdate} />
           )}

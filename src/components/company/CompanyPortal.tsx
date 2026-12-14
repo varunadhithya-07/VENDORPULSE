@@ -196,7 +196,9 @@ export function CompanyPortal({
           {activeTab === 'tracking' && <CompanyProjects mode="tracking" onToast={onToast} />}
           {activeTab === 'contracts' && <CompanyContracts onToast={onToast} />}
           {activeTab === 'payments' && <CompanyPayments onToast={onToast} />}
-          {activeTab === 'reviews' && <CompanyReviews onToast={onToast} />}
+          {activeTab === 'reviews' && (
+            <CompanyReviews onToast={onToast} onNavigate={setActiveTab} />
+          )}
           {activeTab === 'risk' && <CompanyRisk onToast={onToast} />}
           {activeTab === 'notifications' && (
             <CompanyNotifications onToast={onToast} onUnreadChange={setUnreadCount} />

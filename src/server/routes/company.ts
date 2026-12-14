@@ -1558,6 +1558,25 @@ companyRouter.get('/reviews', async (req: AuthRequest, res) => {
         ),
       }));
 
+    const statusOrder: Record<string, number> = {
+      'Under Review': 0,
+      'In Progress': 1,
+      Delayed: 2,
+      'Not Started': 3,
+    };
+
+    const upcomingProjects = companyProjects
+      .filter((p) => p.status !== 'Completed')
+      .sort((a, b) => (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9))
+      .map((p) => ({
+        id: p.id,
+        projectCode: p.projectCode,
+        projectName: p.projectName,
+        status: p.status,
+        completionPercentage: p.completionPercentage,
+        vendorName: vendorMap.get(p.vendorId)?.vendorName ?? 'Vendor',
+      }));
+
     res.json({
       reviews: allReviews.map((r) => ({
         ...r,
@@ -1565,6 +1584,7 @@ companyRouter.get('/reviews', async (req: AuthRequest, res) => {
         vendorName: vendorMap.get(r.vendorId)?.vendorName ?? 'Vendor',
       })),
       eligibleProjects: completedProjectsEligible,
+      upcomingProjects,
     });
   } catch (error) {
     console.error('Get company reviews error:', error);

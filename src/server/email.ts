@@ -7,10 +7,29 @@ export interface OtpEmailResult {
   note: string;
 }
 
+export class EmailDeliveryError extends Error {
+  statusCode: number;
+  constructor(message: string, statusCode = 400) {
+    super(message);
+    this.name = 'EmailDeliveryError';
+    this.statusCode = statusCode;
+  }
+}
+
+function cleanEnvValue(value?: string): string {
+  if (!value) return '';
+  const trimmed = value.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 function isSmtpConfigured(): boolean {
-  return Boolean(
-    process.env['SMTP_HOST'] && process.env['SMTP_USER'] && process.env['SMTP_PASS'],
-  );
+  return Boolean(cleanEnvValue(process.env['SMTP_USER']) && cleanEnvValue(process.env['SMTP_PASS']));
 }
 
 export async function sendRegistrationOtpEmail(params: {
@@ -47,30 +66,59 @@ export async function sendRegistrationOtpEmail(params: {
   `;
 
   if (isSmtpConfigured()) {
-    const port = Number(process.env['SMTP_PORT'] || 587);
-    const transporter = nodemailer.createTransport({
-      host: process.env['SMTP_HOST'],
-      port,
-      secure: port === 465,
-      auth: {
-        user: process.env['SMTP_USER'],
-        pass: process.env['SMTP_PASS'],
-      },
-    });
+    const host = cleanEnvValue(process.env['SMTP_HOST']) || 'smtp.gmail.com';
+    const port = Number(cleanEnvValue(process.env['SMTP_PORT']) || 587);
+    const user = cleanEnvValue(process.env['SMTP_USER']);
+    const pass = cleanEnvValue(process.env['SMTP_PASS']).replace(/\s+/g, '');
+    const from = cleanEnvValue(process.env['SMTP_FROM']) || user;
 
-    await transporter.sendMail({
-      from: process.env['SMTP_FROM'] || process.env['SMTP_USER'],
-      to: params.to,
-      subject,
-      text: textBody,
-      html: htmlBody,
-    });
+    const isGmail = host.toLowerCase() === 'smtp.gmail.com' || user.toLowerCase().endsWith('@gmail.com');
 
-    return {
-      deliveredVia: 'smtp',
-      recipient: params.to,
-      note: `Verification code sent to ${params.to}.`,
-    };
+    const transporter = isGmail
+      ? nodemailer.createTransport({
+          service: 'gmail',
+          auth: { user, pass },
+        })
+      : nodemailer.createTransport({
+          host,
+          port,
+          secure: port === 465,
+          auth: { user, pass },
+        });
+
+    try {
+      await transporter.sendMail({
+        from,
+        to: params.to,
+        subject,
+        text: textBody,
+        html: htmlBody,
+      });
+
+      return {
+        deliveredVia: 'smtp',
+        recipient: params.to,
+        note: `Verification code sent to ${params.to}.`,
+      };
+    } catch (err: unknown) {
+      const smtpErr = err as { code?: string; responseCode?: number; message?: string };
+      const isAuthError =
+        smtpErr?.code === 'EAUTH' ||
+        smtpErr?.responseCode === 535 ||
+        String(smtpErr?.message || '').includes('535');
+
+      if (isAuthError) {
+        throw new EmailDeliveryError(
+          'Gmail rejected the SMTP login (535-5.7.8). Use your full Gmail address for SMTP_USER and a 16-character Google App Password (from Google Account -> Security -> 2-Step Verification -> App passwords) for SMTP_PASS, not your regular Gmail password.',
+          400,
+        );
+      }
+
+      throw new EmailDeliveryError(
+        'Could not deliver verification email via SMTP. Check your SMTP_HOST, SMTP_PORT, SMTP_USER, and SMTP_PASS configuration.',
+        502,
+      );
+    }
   }
 
   // Zero-config hackathon/local fallback when SMTP environment variables are not configured

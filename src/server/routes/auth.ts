@@ -6,7 +6,7 @@ import { companies, companySettings, emailOtps, users, vendors } from '../../db/
 import { requireAuth, type AuthRequest } from '../../middleware/auth.ts';
 import { hashPassword, signSessionToken, verifyPassword } from '../crypto.ts';
 import { recalculateVendorRisk } from '../domain.ts';
-import { sendRegistrationOtpEmail } from '../email.ts';
+import { EmailDeliveryError, sendRegistrationOtpEmail } from '../email.ts';
 
 export const authRouter = Router();
 
@@ -163,21 +163,34 @@ authRouter.post('/register/send-otp', async (req, res) => {
     const otp = crypto.randomInt(100000, 1000000).toString();
     const otpHash = hashPassword(otp);
 
-    await db.insert(emailOtps).values({
-      email: normalizedEmail,
-      role: portalRole,
-      otpHash,
-      expiresAt: Date.now() + OTP_TTL_MS,
-      attempts: 0,
-      consumed: false,
-    });
+    const [insertedOtp] = await db
+      .insert(emailOtps)
+      .values({
+        email: normalizedEmail,
+        role: portalRole,
+        otpHash,
+        expiresAt: Date.now() + OTP_TTL_MS,
+        attempts: 0,
+        consumed: false,
+      })
+      .returning();
 
-    const delivery = await sendRegistrationOtpEmail({
-      to: normalizedEmail,
-      otp,
-      portalRole,
-      entityName: String(entityName || normalizedEmail.split('@')[0]),
-    });
+    let delivery;
+    try {
+      delivery = await sendRegistrationOtpEmail({
+        to: normalizedEmail,
+        otp,
+        portalRole,
+        entityName: String(entityName || normalizedEmail.split('@')[0]),
+      });
+    } catch (sendErr) {
+      await db.update(emailOtps).set({ consumed: true }).where(eq(emailOtps.id, insertedOtp.id));
+      if (sendErr instanceof EmailDeliveryError) {
+        res.status(sendErr.statusCode).json({ error: sendErr.message });
+        return;
+      }
+      throw sendErr;
+    }
 
     res.json({
       sent: true,
