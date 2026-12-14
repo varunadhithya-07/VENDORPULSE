@@ -244,9 +244,19 @@ export function AuthPortal({
         <div className="font-display font-bold text-slate-950">VendorPulse Portal Access</div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <main
+        className={`flex-1 w-full mx-auto px-6 py-10 ${
+          authAction === 'LOGIN'
+            ? 'max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-start'
+            : 'max-w-2xl'
+        }`}
+      >
         {/* Left Auth Card */}
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
+        <div
+          className={`${
+            authAction === 'LOGIN' ? 'lg:col-span-7' : 'w-full'
+          } bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm`}
+        >
           {/* Independent Portal Switcher */}
           <div className="grid grid-cols-2 gap-2 p-1.5 bg-slate-100 rounded-xl">
             <button
@@ -744,84 +754,86 @@ export function AuthPortal({
           )}
         </div>
 
-        {/* Right Demo Credentials Sidebar */}
-        <aside className="lg:col-span-5 bg-white text-slate-900 border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
-          <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600">
-              <KeyRound className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-slate-950">
-                Instant Demo Accounts
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Shared password:{' '}
-                <code className="font-mono-num font-semibold text-blue-700">
-                  {demoAccounts?.demoPasswordHint || 'Demo@1234'}
-                </code>
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <div className="text-xs font-semibold text-slate-600">Hiring Companies</div>
-            {(demoAccounts?.companies || []).map((c) => (
-              <div
-                key={c.email}
-                className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70"
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-950 truncate">{c.label}</div>
-                  <div className="text-[11px] font-mono-num text-slate-500 truncate">
-                    {c.email} · {c.industry}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => handleDemoQuickSignIn(c.email, 'COMPANY')}
-                  className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg whitespace-nowrap shrink-0 transition-colors"
-                >
-                  Enter
-                </button>
+        {/* Right Demo Credentials Sidebar (Sign In only) */}
+        {authAction === 'LOGIN' && (
+          <aside className="lg:col-span-5 bg-white text-slate-900 border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600">
+                <KeyRound className="w-4 h-4" />
               </div>
-            ))}
-          </div>
-
-          <div className="space-y-2 pt-3 border-t border-slate-200">
-            <div className="text-xs font-semibold text-slate-600">Service Vendors</div>
-            {(demoAccounts?.vendors || []).map((v) => (
-              <div
-                key={v.email}
-                className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70"
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-950 truncate">{v.label}</div>
-                  <div className="text-[11px] font-mono-num text-slate-500 truncate">
-                    {v.email} · {v.category}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => handleDemoQuickSignIn(v.email, 'VENDOR')}
-                  className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg whitespace-nowrap shrink-0 transition-colors"
-                >
-                  Enter
-                </button>
+              <div>
+                <h2 className="text-sm font-bold text-slate-950">
+                  Instant Demo Accounts
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Shared password:{' '}
+                  <code className="font-mono-num font-semibold text-blue-700">
+                    {demoAccounts?.demoPasswordHint || 'Demo@1234'}
+                  </code>
+                </p>
               </div>
-            ))}
-          </div>
+            </div>
 
-          <div className="pt-3 border-t border-slate-200 flex items-start gap-2.5 text-[11px] text-slate-600 leading-relaxed">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-            <span>
-              Try <strong className="text-slate-900">Apex Industrial</strong> to approve Stratos&apos;s
-              submitted project, review Partner Tie-Ups, or sign in as{' '}
-              <strong className="text-slate-900">Ironclad HVAC</strong> for 7-day contract alerts.
-            </span>
-          </div>
-        </aside>
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-slate-600">Hiring Companies</div>
+              {(demoAccounts?.companies || []).map((c) => (
+                <div
+                  key={c.email}
+                  className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-950 truncate">{c.label}</div>
+                    <div className="text-[11px] font-mono-num text-slate-500 truncate">
+                      {c.email} · {c.industry}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => handleDemoQuickSignIn(c.email, 'COMPANY')}
+                    className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    Enter
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2 pt-3 border-t border-slate-200">
+              <div className="text-xs font-semibold text-slate-600">Service Vendors</div>
+              {(demoAccounts?.vendors || []).map((v) => (
+                <div
+                  key={v.email}
+                  className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-950 truncate">{v.label}</div>
+                    <div className="text-[11px] font-mono-num text-slate-500 truncate">
+                      {v.email} · {v.category}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => handleDemoQuickSignIn(v.email, 'VENDOR')}
+                    className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    Enter
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="pt-3 border-t border-slate-200 flex items-start gap-2.5 text-[11px] text-slate-600 leading-relaxed">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <span>
+                Try <strong className="text-slate-900">Apex Industrial</strong> to approve Stratos&apos;s
+                submitted project, review Partner Tie-Ups, or sign in as{' '}
+                <strong className="text-slate-900">Ironclad HVAC</strong> for 7-day contract alerts.
+              </span>
+            </div>
+          </aside>
+        )}
       </main>
     </div>
   );
