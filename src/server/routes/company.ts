@@ -4,6 +4,8 @@ import { db } from '../../db/index.ts';
 import {
   companies,
   companySettings,
+  companyTieUps,
+  companyVendorLinks,
   contracts,
   documents,
   incidents,
@@ -36,7 +38,7 @@ export const companyRouter = Router();
 companyRouter.use(requireAuth, requireCompany);
 
 async function getCompanyAssociatedVendorIds(companyId: number): Promise<number[]> {
-  const [directVendors, appVendors, projVendors, ctrVendors] = await Promise.all([
+  const [directVendors, appVendors, projVendors, ctrVendors, linkedVendors] = await Promise.all([
     db
       .select({ id: vendors.id })
       .from(vendors)
@@ -53,6 +55,10 @@ async function getCompanyAssociatedVendorIds(companyId: number): Promise<number[
       .select({ vendorId: contracts.vendorId })
       .from(contracts)
       .where(eq(contracts.companyId, companyId)),
+    db
+      .select({ vendorId: companyVendorLinks.vendorId })
+      .from(companyVendorLinks)
+      .where(eq(companyVendorLinks.companyId, companyId)),
   ]);
 
   const set = new Set<number>();
@@ -60,6 +66,7 @@ async function getCompanyAssociatedVendorIds(companyId: number): Promise<number[
   for (const a of appVendors) set.add(a.vendorId);
   for (const p of projVendors) set.add(p.vendorId);
   for (const c of ctrVendors) set.add(c.vendorId);
+  for (const l of linkedVendors) set.add(l.vendorId);
   return [...set];
 }
 
@@ -2021,5 +2028,606 @@ companyRouter.put('/settings', async (req: AuthRequest, res) => {
   } catch (error) {
     console.error('Update company settings error:', error);
     res.status(500).json({ error: 'Failed to update settings.' });
+  }
+});
+
+// 12. Company-to-Company Recommendation Engine & Partner Tie-Ups
+const COMPLEMENTARY_INDUSTRIES: Record<string, string[]> = {
+  'Industrial Manufacturing': [
+    'Supply Chain & Warehousing',
+    'Energy & Utilities',
+    'Technology & Data Centers',
+  ],
+  'Supply Chain & Warehousing': [
+    'Industrial Manufacturing',
+    'Commercial Real Estate',
+    'Energy & Utilities',
+  ],
+  'Commercial Real Estate': [
+    'Energy & Utilities',
+    'Supply Chain & Warehousing',
+    'Technology & Data Centers',
+  ],
+  'Energy & Utilities': [
+    'Industrial Manufacturing',
+    'Technology & Data Centers',
+    'Commercial Real Estate',
+  ],
+  'Healthcare Operations': [
+    'Supply Chain & Warehousing',
+    'Technology & Data Centers',
+    'Energy & Utilities',
+  ],
+  'Technology & Data Centers': [
+    'Energy & Utilities',
+    'Industrial Manufacturing',
+    'Healthcare Operations',
+  ],
+};
+
+function parseVendorIds(jsonStr: string): number[] {
+  try {
+    const parsed = JSON.parse(jsonStr);
+    if (Array.isArray(parsed)) {
+      return parsed.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0);
+    }
+  } catch {
+    // ignore malformed JSON
+  }
+  return [];
+}
+
+companyRouter.get('/tie-ups', async (req: AuthRequest, res) => {
+  try {
+    const companyId = req.auth!.companyId!;
+
+    const [
+      allCompanies,
+      allVendors,
+      allProjects,
+      allContracts,
+      allWorks,
+      allLinks,
+      myTieUps,
+      myAssociatedIds,
+    ] = await Promise.all([
+      db.select().from(companies),
+      db.select().from(vendors),
+      db.select().from(projects),
+      db.select().from(contracts),
+      db.select().from(workOpportunities),
+      db.select().from(companyVendorLinks),
+      db
+        .select()
+        .from(companyTieUps)
+        .where(
+          or(
+            eq(companyTieUps.requesterCompanyId, companyId),
+            eq(companyTieUps.targetCompanyId, companyId),
+          ),
+        )
+        .orderBy(desc(companyTieUps.createdAt)),
+      getCompanyAssociatedVendorIds(companyId),
+    ]);
+
+    const currentCompany = allCompanies.find((c) => c.id === companyId);
+    if (!currentCompany) {
+      res.status(404).json({ error: 'Company profile not found.' });
+      return;
+    }
+
+    const vendorMap = new Map(allVendors.map((v) => [v.id, v]));
+    const companyMap = new Map(allCompanies.map((c) => [c.id, c]));
+    const myVendorSet = new Set(myAssociatedIds);
+    const myCategories = new Set(
+      myAssociatedIds.map((vid) => vendorMap.get(vid)?.serviceCategory).filter(Boolean),
+    );
+
+    const buildCompanyVendorIds = (cid: number) => {
+      const set = new Set<number>();
+      for (const v of allVendors) {
+        if (v.addedByCompanyId === cid) set.add(v.id);
+      }
+      for (const p of allProjects) {
+        if (p.companyId === cid) set.add(p.vendorId);
+      }
+      for (const c of allContracts) {
+        if (c.companyId === cid) set.add(c.vendorId);
+      }
+      for (const l of allLinks) {
+        if (l.companyId === cid) set.add(l.vendorId);
+      }
+      return [...set];
+    };
+
+    const toVendorPreview = (v: (typeof allVendors)[number]) => ({
+      id: v.id,
+      vendorCode: v.vendorCode,
+      vendorName: v.vendorName,
+      serviceCategory: v.serviceCategory,
+      performanceRating: v.performanceRating,
+      riskScore: v.riskScore,
+      riskLevel: v.riskLevel,
+      alreadyInMyRoster: myVendorSet.has(v.id),
+    });
+
+    const complementaryList = COMPLEMENTARY_INDUSTRIES[currentCompany.industry] ?? [];
+
+    const recommendations = allCompanies
+      .filter((c) => c.id !== companyId)
+      .map((candidate) => {
+        const candidateVendorIds = buildCompanyVendorIds(candidate.id);
+        const candidateVendors = candidateVendorIds
+          .map((vid) => vendorMap.get(vid))
+          .filter((v): v is (typeof allVendors)[number] => Boolean(v));
+
+        const verifiedLowRisk = candidateVendors
+          .filter((v) => v.riskLevel === 'Low Risk' || v.riskScore < 45)
+          .sort((a, b) => a.riskScore - b.riskScore || b.performanceRating - a.performanceRating);
+
+        const sharedVendors = candidateVendors.filter((v) => myVendorSet.has(v.id));
+        const complementaryCategories = [
+          ...new Set(
+            verifiedLowRisk
+              .filter((v) => !myCategories.has(v.serviceCategory))
+              .map((v) => v.serviceCategory),
+          ),
+        ];
+
+        const completedProjectsCount = allProjects.filter(
+          (p) => p.companyId === candidate.id && p.status === 'Completed',
+        ).length;
+        const openWorkCount = allWorks.filter(
+          (w) => w.companyId === candidate.id && w.status === 'Open',
+        ).length;
+
+        let score = 20;
+        const reasons: string[] = [];
+
+        if (complementaryList.includes(candidate.industry)) {
+          score += 32;
+          reasons.push(`Complementary industry synergy (${candidate.industry})`);
+        } else if (candidate.industry === currentCompany.industry) {
+          score += 24;
+          reasons.push(`Same-sector alliance (${candidate.industry})`);
+        } else {
+          score += 14;
+          reasons.push(`Cross-industry diversification (${candidate.industry})`);
+        }
+
+        if (candidate.averageRating >= 4.5) {
+          score += 18;
+          reasons.push(`Verified ${candidate.averageRating.toFixed(1)}/5 partner rating`);
+        } else if (candidate.averageRating >= 4.0) {
+          score += 12;
+          reasons.push(`Strong ${candidate.averageRating.toFixed(1)}/5 partner rating`);
+        } else if (candidate.averageRating > 0) {
+          score += 6;
+        }
+
+        if (complementaryCategories.length > 0) {
+          const catPts = Math.min(20, complementaryCategories.length * 10);
+          score += catPts;
+          reasons.push(
+            `Brings verified ${complementaryCategories.slice(0, 2).join(' & ')} vendors not yet in your roster`,
+          );
+        }
+
+        if (verifiedLowRisk.length > 0) {
+          score += Math.min(10, verifiedLowRisk.length * 4);
+          reasons.push(
+            `${verifiedLowRisk.length} low-risk vendor${verifiedLowRisk.length > 1 ? 's' : ''} ready to share`,
+          );
+        }
+
+        if (sharedVendors.length > 0) {
+          score += Math.min(10, sharedVendors.length * 5);
+          reasons.push(
+            `${sharedVendors.length} trusted vendor${sharedVendors.length > 1 ? 's' : ''} already proven across both rosters`,
+          );
+        }
+
+        const matchScore = Math.min(99, Math.max(45, score));
+        const matchTier: 'High Synergy' | 'Strong Match' | 'Good Fit' =
+          matchScore >= 82 ? 'High Synergy' : matchScore >= 68 ? 'Strong Match' : 'Good Fit';
+
+        const activeOrPendingTieUp = myTieUps.find(
+          (t) =>
+            (t.requesterCompanyId === candidate.id || t.targetCompanyId === candidate.id) &&
+            (t.status === 'Active' || t.status === 'Pending'),
+        );
+
+        return {
+          company: {
+            id: candidate.id,
+            companyName: candidate.companyName,
+            ownerName: candidate.ownerName,
+            email: candidate.email,
+            phone: candidate.phone,
+            address: candidate.address,
+            industry: candidate.industry,
+            averageRating: candidate.averageRating,
+            reviewCount: candidate.reviewCount,
+          },
+          matchScore,
+          matchTier,
+          matchReasons: reasons,
+          completedProjectsCount,
+          openWorkCount,
+          verifiedVendorCount: verifiedLowRisk.length,
+          sharedVendorCount: sharedVendors.length,
+          recommendedVendors: verifiedLowRisk.slice(0, 4).map(toVendorPreview),
+          existingTieUp: activeOrPendingTieUp
+            ? {
+                id: activeOrPendingTieUp.id,
+                status: activeOrPendingTieUp.status,
+                direction:
+                  activeOrPendingTieUp.requesterCompanyId === companyId
+                    ? ('OUTGOING' as const)
+                    : ('INCOMING' as const),
+              }
+            : null,
+        };
+      })
+      .sort((a, b) => b.matchScore - a.matchScore);
+
+    const enrichedTieUps = myTieUps
+      .map((t) => {
+        const direction =
+          t.requesterCompanyId === companyId ? ('OUTGOING' as const) : ('INCOMING' as const);
+        const partnerId = direction === 'OUTGOING' ? t.targetCompanyId : t.requesterCompanyId;
+        const partner = companyMap.get(partnerId);
+        if (!partner) return null;
+
+        const sharedVendorIds = parseVendorIds(t.sharedVendorIdsJson);
+        const sharedVendors = sharedVendorIds
+          .map((vid) => vendorMap.get(vid))
+          .filter((v): v is (typeof allVendors)[number] => Boolean(v))
+          .map(toVendorPreview);
+
+        const partnerVendorIds = buildCompanyVendorIds(partnerId);
+        const partnerTopVendors = partnerVendorIds
+          .map((vid) => vendorMap.get(vid))
+          .filter((v): v is (typeof allVendors)[number] => Boolean(v))
+          .filter((v) => v.riskLevel !== 'High Risk')
+          .sort((a, b) => a.riskScore - b.riskScore || b.performanceRating - a.performanceRating)
+          .slice(0, 6)
+          .map(toVendorPreview);
+
+        return {
+          id: t.id,
+          tieUpCode: t.tieUpCode,
+          requesterCompanyId: t.requesterCompanyId,
+          targetCompanyId: t.targetCompanyId,
+          tieUpType: t.tieUpType,
+          title: t.title,
+          notes: t.notes,
+          status: t.status,
+          direction,
+          respondedAt: t.respondedAt,
+          createdAt: t.createdAt.toISOString(),
+          partnerCompany: {
+            id: partner.id,
+            companyName: partner.companyName,
+            ownerName: partner.ownerName,
+            email: partner.email,
+            phone: partner.phone,
+            address: partner.address,
+            industry: partner.industry,
+            averageRating: partner.averageRating,
+            reviewCount: partner.reviewCount,
+          },
+          sharedVendors,
+          partnerTopVendors,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+    const myVerifiedVendors = myAssociatedIds
+      .map((vid) => vendorMap.get(vid))
+      .filter((v): v is (typeof allVendors)[number] => Boolean(v))
+      .filter((v) => v.riskLevel !== 'High Risk')
+      .sort((a, b) => a.riskScore - b.riskScore)
+      .map(toVendorPreview);
+
+    res.json({
+      recommendations,
+      tieUps: enrichedTieUps,
+      myVerifiedVendors,
+    });
+  } catch (error) {
+    console.error('Get partner tie-ups error:', error);
+    res.status(500).json({ error: 'Failed to load company recommendations and tie-ups.' });
+  }
+});
+
+companyRouter.post('/tie-ups', async (req: AuthRequest, res) => {
+  try {
+    const companyId = req.auth!.companyId!;
+    const { targetCompanyId, tieUpType, title, notes, sharedVendorIds } = req.body ?? {};
+    const targetId = Number(targetCompanyId);
+
+    if (!Number.isFinite(targetId) || targetId === companyId) {
+      res.status(400).json({ error: 'Please select a valid partner company.' });
+      return;
+    }
+    if (!title || !String(title).trim()) {
+      res.status(400).json({ error: 'Tie-up title is required.' });
+      return;
+    }
+
+    const [myCompany] = await db
+      .select()
+      .from(companies)
+      .where(eq(companies.id, companyId))
+      .limit(1);
+    const [targetCompany] = await db
+      .select()
+      .from(companies)
+      .where(eq(companies.id, targetId))
+      .limit(1);
+
+    if (!targetCompany || !myCompany) {
+      res.status(404).json({ error: 'Partner company not found.' });
+      return;
+    }
+
+    const existing = await db
+      .select()
+      .from(companyTieUps)
+      .where(
+        or(
+          and(
+            eq(companyTieUps.requesterCompanyId, companyId),
+            eq(companyTieUps.targetCompanyId, targetId),
+          ),
+          and(
+            eq(companyTieUps.requesterCompanyId, targetId),
+            eq(companyTieUps.targetCompanyId, companyId),
+          ),
+        ),
+      );
+
+    const activeOrPending = existing.find(
+      (t) => t.status === 'Pending' || t.status === 'Active',
+    );
+    if (activeOrPending) {
+      res.status(409).json({
+        error:
+          activeOrPending.status === 'Active'
+            ? 'You already have an active tie-up with this company.'
+            : 'A pending tie-up request already exists with this company.',
+      });
+      return;
+    }
+
+    const cleanedVendorIds = Array.isArray(sharedVendorIds)
+      ? sharedVendorIds.map((id) => Number(id)).filter((id) => Number.isFinite(id) && id > 0)
+      : [];
+
+    const tieUpCode = `TIE-${1000 + Math.floor(Math.random() * 9000)}-${Date.now().toString().slice(-3)}`;
+
+    const [created] = await db
+      .insert(companyTieUps)
+      .values({
+        tieUpCode,
+        requesterCompanyId: companyId,
+        targetCompanyId: targetId,
+        tieUpType: String(tieUpType || 'Joint Vendor Pool').trim(),
+        title: String(title).trim(),
+        notes: String(notes || '').trim(),
+        sharedVendorIdsJson: JSON.stringify(cleanedVendorIds),
+        status: 'Pending',
+      })
+      .returning();
+
+    if (targetCompany.userId) {
+      await createNotification({
+        recipientUserId: targetCompany.userId,
+        recipientRole: 'COMPANY',
+        type: 'TIE_UP_REQUEST',
+        title: 'New Partner Tie-Up Request',
+        message: `${myCompany.companyName} proposed a ${created.tieUpType} tie-up: "${created.title}".`,
+        relatedEntityType: 'TIE_UP',
+        relatedEntityId: created.id,
+      });
+    }
+
+    res.status(201).json({ tieUp: created });
+  } catch (error) {
+    console.error('Create tie-up error:', error);
+    res.status(500).json({ error: 'Failed to send partner tie-up request.' });
+  }
+});
+
+companyRouter.post('/tie-ups/:id/respond', async (req: AuthRequest, res) => {
+  try {
+    const companyId = req.auth!.companyId!;
+    const tieUpId = Number(req.params['id']);
+    const decision = String(req.body?.decision || '').toUpperCase();
+
+    if (!Number.isFinite(tieUpId) || !['ACCEPT', 'DECLINE'].includes(decision)) {
+      res.status(400).json({ error: 'Decision must be ACCEPT or DECLINE.' });
+      return;
+    }
+
+    const [tieUp] = await db
+      .select()
+      .from(companyTieUps)
+      .where(and(eq(companyTieUps.id, tieUpId), eq(companyTieUps.targetCompanyId, companyId)))
+      .limit(1);
+
+    if (!tieUp) {
+      res.status(404).json({ error: 'Incoming tie-up request not found.' });
+      return;
+    }
+    if (tieUp.status !== 'Pending') {
+      res.status(400).json({ error: 'This tie-up request has already been processed.' });
+      return;
+    }
+
+    const nextStatus = decision === 'ACCEPT' ? 'Active' : 'Declined';
+    const [updated] = await db
+      .update(companyTieUps)
+      .set({
+        status: nextStatus,
+        respondedAt: todayISO(),
+        updatedAt: new Date(),
+      })
+      .where(eq(companyTieUps.id, tieUpId))
+      .returning();
+
+    const [myCompany] = await db
+      .select()
+      .from(companies)
+      .where(eq(companies.id, companyId))
+      .limit(1);
+    const [requesterCompany] = await db
+      .select()
+      .from(companies)
+      .where(eq(companies.id, tieUp.requesterCompanyId))
+      .limit(1);
+
+    if (requesterCompany?.userId) {
+      await createNotification({
+        recipientUserId: requesterCompany.userId,
+        recipientRole: 'COMPANY',
+        type: decision === 'ACCEPT' ? 'TIE_UP_ACCEPTED' : 'TIE_UP_DECLINED',
+        title: decision === 'ACCEPT' ? 'Partner Tie-Up Activated' : 'Partner Tie-Up Declined',
+        message:
+          decision === 'ACCEPT'
+            ? `${myCompany?.companyName ?? 'Partner company'} accepted your "${tieUp.title}" tie-up proposal.`
+            : `${myCompany?.companyName ?? 'Partner company'} declined your "${tieUp.title}" tie-up proposal.`,
+        relatedEntityType: 'TIE_UP',
+        relatedEntityId: tieUp.id,
+      });
+    }
+
+    res.json({ tieUp: updated });
+  } catch (error) {
+    console.error('Respond to tie-up error:', error);
+    res.status(500).json({ error: 'Failed to respond to tie-up request.' });
+  }
+});
+
+companyRouter.post('/tie-ups/:id/end', async (req: AuthRequest, res) => {
+  try {
+    const companyId = req.auth!.companyId!;
+    const tieUpId = Number(req.params['id']);
+
+    const [tieUp] = await db
+      .select()
+      .from(companyTieUps)
+      .where(
+        and(
+          eq(companyTieUps.id, tieUpId),
+          or(
+            eq(companyTieUps.requesterCompanyId, companyId),
+            eq(companyTieUps.targetCompanyId, companyId),
+          ),
+        ),
+      )
+      .limit(1);
+
+    if (!tieUp) {
+      res.status(404).json({ error: 'Tie-up not found.' });
+      return;
+    }
+
+    const [updated] = await db
+      .update(companyTieUps)
+      .set({ status: 'Ended', updatedAt: new Date() })
+      .where(eq(companyTieUps.id, tieUpId))
+      .returning();
+
+    const partnerId =
+      tieUp.requesterCompanyId === companyId ? tieUp.targetCompanyId : tieUp.requesterCompanyId;
+    const [myCompany] = await db
+      .select()
+      .from(companies)
+      .where(eq(companies.id, companyId))
+      .limit(1);
+    const [partner] = await db
+      .select()
+      .from(companies)
+      .where(eq(companies.id, partnerId))
+      .limit(1);
+
+    if (partner?.userId) {
+      await createNotification({
+        recipientUserId: partner.userId,
+        recipientRole: 'COMPANY',
+        type: 'TIE_UP_ENDED',
+        title: 'Partner Tie-Up Ended',
+        message: `${myCompany?.companyName ?? 'Partner company'} closed the tie-up "${tieUp.title}".`,
+        relatedEntityType: 'TIE_UP',
+        relatedEntityId: tieUp.id,
+      });
+    }
+
+    res.json({ tieUp: updated });
+  } catch (error) {
+    console.error('End tie-up error:', error);
+    res.status(500).json({ error: 'Failed to end tie-up.' });
+  }
+});
+
+companyRouter.post('/tie-ups/:id/adopt-vendor', async (req: AuthRequest, res) => {
+  try {
+    const companyId = req.auth!.companyId!;
+    const tieUpId = Number(req.params['id']);
+    const vendorId = Number(req.body?.vendorId);
+
+    if (!Number.isFinite(tieUpId) || !Number.isFinite(vendorId)) {
+      res.status(400).json({ error: 'Valid tie-up and vendor IDs are required.' });
+      return;
+    }
+
+    const [tieUp] = await db
+      .select()
+      .from(companyTieUps)
+      .where(
+        and(
+          eq(companyTieUps.id, tieUpId),
+          or(
+            eq(companyTieUps.requesterCompanyId, companyId),
+            eq(companyTieUps.targetCompanyId, companyId),
+          ),
+        ),
+      )
+      .limit(1);
+
+    if (!tieUp || tieUp.status !== 'Active') {
+      res.status(400).json({ error: 'An active partner tie-up is required to adopt a shared vendor.' });
+      return;
+    }
+
+    const [vendor] = await db
+      .select()
+      .from(vendors)
+      .where(eq(vendors.id, vendorId))
+      .limit(1);
+    if (!vendor) {
+      res.status(404).json({ error: 'Vendor not found.' });
+      return;
+    }
+
+    const partnerId =
+      tieUp.requesterCompanyId === companyId ? tieUp.targetCompanyId : tieUp.requesterCompanyId;
+
+    await db
+      .insert(companyVendorLinks)
+      .values({
+        companyId,
+        vendorId,
+        sourceCompanyId: partnerId,
+        tieUpId,
+      })
+      .onConflictDoNothing();
+
+    res.status(201).json({ success: true, vendorName: vendor.vendorName });
+  } catch (error) {
+    console.error('Adopt partner vendor error:', error);
+    res.status(500).json({ error: 'Failed to add partner vendor to your roster.' });
   }
 });

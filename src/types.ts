@@ -302,3 +302,75 @@ export const INDUSTRIES = [
   'Healthcare Operations',
   'Technology & Data Centers',
 ] as const;
+
+export const TIE_UP_TYPES = [
+  'Joint Vendor Pool',
+  'Co-Bidding Alliance',
+  'Supply Chain Synergy',
+  'Compliance & Risk Sharing',
+] as const;
+
+export interface PartnerVendorPreview {
+  id: number;
+  vendorCode: string;
+  vendorName: string;
+  serviceCategory: string;
+  performanceRating: number;
+  riskScore: number;
+  riskLevel: string;
+  alreadyInMyRoster: boolean;
+}
+
+export interface CompanyRecommendation {
+  company: {
+    id: number;
+    companyName: string;
+    ownerName: string;
+    email: string;
+    phone: string;
+    address: string;
+    industry: string;
+    averageRating: number;
+    reviewCount: number;
+  };
+  matchScore: number;
+  matchTier: 'High Synergy' | 'Strong Match' | 'Good Fit';
+  matchReasons: string[];
+  completedProjectsCount: number;
+  openWorkCount: number;
+  verifiedVendorCount: number;
+  sharedVendorCount: number;
+  recommendedVendors: PartnerVendorPreview[];
+  existingTieUp: {
+    id: number;
+    status: string;
+    direction: 'INCOMING' | 'OUTGOING';
+  } | null;
+}
+
+export interface CompanyTieUpRecord {
+  id: number;
+  tieUpCode: string;
+  requesterCompanyId: number;
+  targetCompanyId: number;
+  tieUpType: string;
+  title: string;
+  notes: string;
+  status: 'Pending' | 'Active' | 'Declined' | 'Ended' | string;
+  direction: 'INCOMING' | 'OUTGOING';
+  respondedAt: string | null;
+  createdAt: string;
+  partnerCompany: {
+    id: number;
+    companyName: string;
+    ownerName: string;
+    email: string;
+    phone: string;
+    address: string;
+    industry: string;
+    averageRating: number;
+    reviewCount: number;
+  };
+  sharedVendors: PartnerVendorPreview[];
+  partnerTopVendors: PartnerVendorPreview[];
+}

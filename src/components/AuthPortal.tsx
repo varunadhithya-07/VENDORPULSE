@@ -231,12 +231,12 @@ export function AuthPortal({
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col">
-      <header className="bg-white border-b border-slate-200 px-6 h-16 flex items-center justify-between">
+    <div className="min-h-screen bg-hero-atmosphere flex flex-col">
+      <header className="bg-white/95 backdrop-blur-md border-b border-slate-200 px-6 h-16 flex items-center justify-between">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-950 transition-colors"
+          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-blue-600 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to VendorPulse Home</span>
@@ -246,15 +246,15 @@ export function AuthPortal({
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Auth Card */}
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-6 sm:p-8">
+        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
           {/* Independent Portal Switcher */}
-          <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-md">
+          <div className="grid grid-cols-2 gap-2 p-1.5 bg-slate-100 rounded-xl">
             <button
               type="button"
               onClick={() => switchPortal('COMPANY')}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 text-sm font-semibold rounded transition-colors ${
+              className={`flex items-center justify-center gap-2 py-2.5 px-3 text-sm font-semibold rounded-lg transition-colors ${
                 portal === 'COMPANY'
-                  ? 'bg-slate-950 text-white'
+                  ? 'bg-blue-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -264,9 +264,9 @@ export function AuthPortal({
             <button
               type="button"
               onClick={() => switchPortal('VENDOR')}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 text-sm font-semibold rounded transition-colors ${
+              className={`flex items-center justify-center gap-2 py-2.5 px-3 text-sm font-semibold rounded-lg transition-colors ${
                 portal === 'VENDOR'
-                  ? 'bg-blue-700 text-white'
+                  ? 'bg-emerald-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -362,10 +362,10 @@ export function AuthPortal({
               <button
                 type="submit"
                 disabled={loading}
-                className={`w-full py-2.5 px-4 text-sm font-semibold text-white rounded-md transition-colors disabled:opacity-60 ${
+                className={`w-full py-2.5 px-4 text-sm font-semibold text-white rounded-lg transition-colors disabled:opacity-60 ${
                   portal === 'COMPANY'
-                    ? 'bg-slate-950 hover:bg-slate-800'
-                    : 'bg-blue-700 hover:bg-blue-800'
+                    ? 'bg-blue-600 hover:bg-blue-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
                 }`}
               >
                 {loading
@@ -417,10 +417,10 @@ export function AuthPortal({
                 <button
                   type="submit"
                   disabled={loading || otpCode.length !== 6}
-                  className={`flex-1 py-2.5 px-4 text-sm font-semibold text-white rounded-md transition-colors disabled:opacity-60 ${
+                  className={`flex-1 py-2.5 px-4 text-sm font-semibold text-white rounded-lg transition-colors disabled:opacity-60 ${
                     portal === 'COMPANY'
-                      ? 'bg-slate-950 hover:bg-slate-800'
-                      : 'bg-blue-700 hover:bg-blue-800'
+                      ? 'bg-blue-600 hover:bg-blue-700'
+                      : 'bg-emerald-600 hover:bg-emerald-700'
                   }`}
                 >
                   {loading ? 'Verifying & Creating Account...' : 'Verify OTP & Create Account'}
@@ -586,7 +586,7 @@ export function AuthPortal({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-slate-950 hover:bg-slate-800 rounded-md transition-colors disabled:opacity-60"
+                className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-60"
               >
                 {loading ? 'Sending Email OTP...' : 'Send Verification OTP to Email'}
               </button>
@@ -736,7 +736,7 @@ export function AuthPortal({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md transition-colors disabled:opacity-60"
+                className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors disabled:opacity-60"
               >
                 {loading ? 'Sending Email OTP...' : 'Send Verification OTP to Email'}
               </button>
@@ -745,33 +745,33 @@ export function AuthPortal({
         </div>
 
         {/* Right Demo Credentials Sidebar */}
-        <aside className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-6 space-y-5">
+        <aside className="lg:col-span-5 bg-white text-slate-900 border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
           <div className="flex items-start gap-3">
-            <div className="p-2 rounded-md bg-slate-100 text-slate-800">
+            <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600">
               <KeyRound className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-slate-950">
-                Demo Sandbox Accounts (SQLite)
+              <h2 className="text-sm font-bold text-slate-950">
+                Instant Demo Accounts
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Password for all demo accounts:{' '}
-                <code className="font-mono-num font-semibold text-slate-800">
+                Shared password:{' '}
+                <code className="font-mono-num font-semibold text-blue-700">
                   {demoAccounts?.demoPasswordHint || 'Demo@1234'}
                 </code>
               </p>
             </div>
           </div>
 
-          <div className="space-y-2.5">
-            <div className="text-xs font-semibold text-slate-700">Sample Companies</div>
+          <div className="space-y-2">
+            <div className="text-xs font-semibold text-slate-600">Hiring Companies</div>
             {(demoAccounts?.companies || []).map((c) => (
               <div
                 key={c.email}
-                className="flex items-center justify-between gap-3 p-3 rounded-md border border-slate-200 bg-slate-50"
+                className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70"
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-900 truncate">{c.label}</div>
+                  <div className="text-xs font-semibold text-slate-950 truncate">{c.label}</div>
                   <div className="text-[11px] font-mono-num text-slate-500 truncate">
                     {c.email} · {c.industry}
                   </div>
@@ -780,7 +780,7 @@ export function AuthPortal({
                   type="button"
                   disabled={loading}
                   onClick={() => handleDemoQuickSignIn(c.email, 'COMPANY')}
-                  className="px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded whitespace-nowrap shrink-0"
+                  className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg whitespace-nowrap shrink-0 transition-colors"
                 >
                   Enter
                 </button>
@@ -788,15 +788,15 @@ export function AuthPortal({
             ))}
           </div>
 
-          <div className="space-y-2.5 pt-2 border-t border-slate-200">
-            <div className="text-xs font-semibold text-slate-700">Sample Vendors</div>
+          <div className="space-y-2 pt-3 border-t border-slate-200">
+            <div className="text-xs font-semibold text-slate-600">Service Vendors</div>
             {(demoAccounts?.vendors || []).map((v) => (
               <div
                 key={v.email}
-                className="flex items-center justify-between gap-3 p-2.5 rounded-md border border-slate-200 bg-slate-50"
+                className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70"
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-900 truncate">{v.label}</div>
+                  <div className="text-xs font-semibold text-slate-950 truncate">{v.label}</div>
                   <div className="text-[11px] font-mono-num text-slate-500 truncate">
                     {v.email} · {v.category}
                   </div>
@@ -805,7 +805,7 @@ export function AuthPortal({
                   type="button"
                   disabled={loading}
                   onClick={() => handleDemoQuickSignIn(v.email, 'VENDOR')}
-                  className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded whitespace-nowrap shrink-0"
+                  className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg whitespace-nowrap shrink-0 transition-colors"
                 >
                   Enter
                 </button>
@@ -813,13 +813,12 @@ export function AuthPortal({
             ))}
           </div>
 
-          <div className="pt-2 border-t border-slate-200 flex items-start gap-2 text-[11px] text-slate-500">
+          <div className="pt-3 border-t border-slate-200 flex items-start gap-2.5 text-[11px] text-slate-600 leading-relaxed">
             <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
             <span>
-              Tip: Try signing in as <strong>Ironclad HVAC</strong> or{' '}
-              <strong>Precision Fleet</strong> to inspect live 7-day contract expiry reminders, or{' '}
-              <strong>Apex Industrial</strong> to review <strong>Stratos Cloud</strong>&apos;s
-              submitted completion!
+              Try <strong className="text-slate-900">Apex Industrial</strong> to approve Stratos&apos;s
+              submitted project, review Partner Tie-Ups, or sign in as{' '}
+              <strong className="text-slate-900">Ironclad HVAC</strong> for 7-day contract alerts.
             </span>
           </div>
         </aside>

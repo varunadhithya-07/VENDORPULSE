@@ -1,8 +1,10 @@
-import { count } from 'drizzle-orm';
+import { count, eq } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import {
   companies,
   companySettings,
+  companyTieUps,
+  companyVendorLinks,
   contracts,
   documents,
   incidents,
@@ -31,7 +33,10 @@ let seedPromise: Promise<void> | null = null;
 
 export async function ensureSeeded(): Promise<void> {
   if (seedPromise) return seedPromise;
-  seedPromise = runSeed().catch((err) => {
+  seedPromise = (async () => {
+    await runSeed();
+    await ensurePartnerEcosystemSeeded();
+  })().catch((err) => {
     seedPromise = null;
     throw err;
   });
@@ -919,4 +924,129 @@ async function runSeed(): Promise<void> {
     await recalculateVendorRisk(v.id, v.addedByCompanyId ?? undefined);
   }
   await syncContractsAndExpiryReminders();
+}
+
+async function ensurePartnerEcosystemSeeded(): Promise<void> {
+  const demoPassHash = hashPassword('Demo@1234');
+
+  const partnerDefs = [
+    {
+      email: 'helios@company.demo',
+      companyName: 'Helios Energy & Grid Corp',
+      ownerName: 'Arjun Mehta',
+      phone: '+1 (619) 554-8210',
+      address: '920 Solar Ridge Ave, San Diego, CA',
+      industry: 'Energy & Utilities',
+      averageRating: 4.9,
+      reviewCount: 3,
+    },
+    {
+      email: 'northstar@company.demo',
+      companyName: 'Northstar Tech & Data Centers',
+      ownerName: 'Claire Lin',
+      phone: '+1 (512) 730-4490',
+      address: '400 Silicon Way, Austin, TX',
+      industry: 'Technology & Data Centers',
+      averageRating: 4.7,
+      reviewCount: 2,
+    },
+  ];
+
+  for (const p of partnerDefs) {
+    const [existingComp] = await db
+      .select({ id: companies.id })
+      .from(companies)
+      .where(eq(companies.email, p.email))
+      .limit(1);
+    if (!existingComp) {
+      let [existingUser] = await db
+        .select()
+        .from(users)
+        .where(eq(users.email, p.email))
+        .limit(1);
+      if (!existingUser) {
+        [existingUser] = await db
+          .insert(users)
+          .values({
+            email: p.email,
+            passwordHash: demoPassHash,
+            role: 'COMPANY',
+            displayName: p.companyName,
+          })
+          .returning();
+      }
+      const [createdComp] = await db
+        .insert(companies)
+        .values({
+          userId: existingUser.id,
+          companyName: p.companyName,
+          ownerName: p.ownerName,
+          email: p.email,
+          phone: p.phone,
+          address: p.address,
+          industry: p.industry,
+          averageRating: p.averageRating,
+          reviewCount: p.reviewCount,
+        })
+        .returning();
+      await db.insert(companySettings).values({ companyId: createdComp.id, expiryReminderDays: 7 });
+    }
+  }
+
+  const [apex] = await db
+    .select()
+    .from(companies)
+    .where(eq(companies.email, 'apex@company.demo'))
+    .limit(1);
+  const [meridian] = await db
+    .select()
+    .from(companies)
+    .where(eq(companies.email, 'meridian@company.demo'))
+    .limit(1);
+  const [helios] = await db
+    .select()
+    .from(companies)
+    .where(eq(companies.email, 'helios@company.demo'))
+    .limit(1);
+  const [northstar] = await db
+    .select()
+    .from(companies)
+    .where(eq(companies.email, 'northstar@company.demo'))
+    .limit(1);
+
+  const allVendors = await db.select().from(vendors);
+  const byEmail = new Map(allVendors.map((v) => [v.email, v]));
+  const volt = byEmail.get('volt@vendor.demo');
+  const stratos = byEmail.get('stratos@vendor.demo');
+  const ironclad = byEmail.get('ironclad@vendor.demo');
+  const precision = byEmail.get('precision@vendor.demo');
+
+  const [{ value: linkCount }] = await db.select({ value: count() }).from(companyVendorLinks);
+  if (Number(linkCount) === 0) {
+    const linksToInsert: Array<{ companyId: number; vendorId: number }> = [];
+    if (helios && volt) linksToInsert.push({ companyId: helios.id, vendorId: volt.id });
+    if (helios && ironclad) linksToInsert.push({ companyId: helios.id, vendorId: ironclad.id });
+    if (northstar && stratos) linksToInsert.push({ companyId: northstar.id, vendorId: stratos.id });
+    if (northstar && ironclad) linksToInsert.push({ companyId: northstar.id, vendorId: ironclad.id });
+    if (meridian && precision) linksToInsert.push({ companyId: meridian.id, vendorId: precision.id });
+    if (linksToInsert.length > 0) {
+      await db.insert(companyVendorLinks).values(linksToInsert).onConflictDoNothing();
+    }
+  }
+
+  const [{ value: tieUpCount }] = await db.select({ value: count() }).from(companyTieUps);
+  if (Number(tieUpCount) === 0 && meridian && apex) {
+    const sharedIds = precision ? [precision.id] : [];
+    await db.insert(companyTieUps).values({
+      tieUpCode: 'TIE-1001',
+      requesterCompanyId: meridian.id,
+      targetCompanyId: apex.id,
+      tieUpType: 'Supply Chain Synergy',
+      title: 'West Coast Freight & Plant Logistics Alliance',
+      notes:
+        'Proposing a reciprocal vendor pool tie-up to share DOT-certified cold-chain and freight logistics coverage for your Q3 plant expansions.',
+      sharedVendorIdsJson: JSON.stringify(sharedIds),
+      status: 'Pending',
+    });
+  }
 }

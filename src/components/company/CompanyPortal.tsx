@@ -7,6 +7,7 @@ import {
   CreditCard,
   FileSignature,
   FolderKanban,
+  Handshake,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -27,6 +28,7 @@ import { CompanyContracts } from './CompanyContracts.tsx';
 import { CompanyPayments } from './CompanyPayments.tsx';
 import { CompanyReviews } from './CompanyReviews.tsx';
 import { CompanyRisk } from './CompanyRisk.tsx';
+import { CompanyTieUps } from './CompanyTieUps.tsx';
 import {
   CompanyNotifications,
   CompanySettings,
@@ -43,6 +45,7 @@ const NAV_ITEMS = [
   { id: 'tracking', label: 'Task Tracking', icon: Activity },
   { id: 'reviews', label: 'Reviews and Ratings', icon: Star },
   { id: 'risk', label: 'Risk Assessment', icon: ShieldAlert },
+  { id: 'tie-ups', label: 'Partner Tie-Ups', icon: Handshake },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'settings', label: 'Settings', icon: Settings },
 ] as const;
@@ -74,14 +77,16 @@ export function CompanyPortal({
     <div className="min-h-screen bg-slate-50 flex">
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-950 text-slate-200 flex flex-col transition-transform lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-slate-200 flex flex-col border-r border-slate-800 transition-transform lg:static lg:translate-x-0 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-16 px-5 border-b border-slate-800 flex items-center justify-between">
+        <div className="h-16 px-5 border-b border-slate-800/80 flex items-center justify-between">
           <div>
-            <div className="font-display font-bold text-white text-base">VendorPulse</div>
-            <div className="text-[11px] text-slate-400">Company Portal</div>
+            <div className="font-display font-bold text-white text-lg tracking-tight">
+              VendorPulse
+            </div>
+            <div className="text-[11px] text-slate-400">Company Workspace</div>
           </div>
           <button
             type="button"
@@ -105,10 +110,10 @@ export function CompanyPortal({
                   setActiveTab(item.id);
                   setMobileMenuOpen(false);
                 }}
-                className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors ${
+                className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-xs font-medium transition-colors ${
                   active
-                    ? 'bg-blue-700 text-white'
-                    : 'text-slate-300 hover:bg-slate-900 hover:text-white'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-2.5 truncate">
@@ -139,7 +144,7 @@ export function CompanyPortal({
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
+        <header className="h-16 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -200,6 +205,9 @@ export function CompanyPortal({
             <CompanyReviews onToast={onToast} onNavigate={setActiveTab} />
           )}
           {activeTab === 'risk' && <CompanyRisk onToast={onToast} />}
+          {activeTab === 'tie-ups' && (
+            <CompanyTieUps onToast={onToast} onNavigate={setActiveTab} />
+          )}
           {activeTab === 'notifications' && (
             <CompanyNotifications onToast={onToast} onUnreadChange={setUnreadCount} />
           )}

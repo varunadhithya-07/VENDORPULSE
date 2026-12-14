@@ -323,6 +323,34 @@ function initializeSqliteSchema(sqlite: Database.Database) {
       expiry_reminder_days INTEGER NOT NULL DEFAULT 7,
       updated_at INTEGER NOT NULL DEFAULT (unixepoch())
     );
+
+    CREATE TABLE IF NOT EXISTS company_tie_ups (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tie_up_code TEXT NOT NULL UNIQUE,
+      requester_company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+      target_company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+      tie_up_type TEXT NOT NULL,
+      title TEXT NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      shared_vendor_ids_json TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'Pending',
+      responded_at TEXT,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE INDEX IF NOT EXISTS idx_tie_ups_requester ON company_tie_ups(requester_company_id);
+    CREATE INDEX IF NOT EXISTS idx_tie_ups_target ON company_tie_ups(target_company_id);
+    CREATE INDEX IF NOT EXISTS idx_tie_ups_status ON company_tie_ups(status);
+
+    CREATE TABLE IF NOT EXISTS company_vendor_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+      vendor_id INTEGER NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
+      source_company_id INTEGER REFERENCES companies(id) ON DELETE SET NULL,
+      tie_up_id INTEGER REFERENCES company_tie_ups(id) ON DELETE SET NULL,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_company_vendor_link ON company_vendor_links(company_id, vendor_id);
   `);
 }
 

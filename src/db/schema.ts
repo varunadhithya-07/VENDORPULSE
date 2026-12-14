@@ -506,3 +506,57 @@ export const companySettings = sqliteTable('company_settings', {
     .$defaultFn(() => new Date())
     .notNull(),
 });
+
+// 17. Company-to-Company Tie-Ups & Partner Alliances
+export const companyTieUps = sqliteTable(
+  'company_tie_ups',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    tieUpCode: text('tie_up_code').notNull().unique(),
+    requesterCompanyId: integer('requester_company_id')
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }),
+    targetCompanyId: integer('target_company_id')
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }),
+    tieUpType: text('tie_up_type').notNull(),
+    title: text('title').notNull(),
+    notes: text('notes').default('').notNull(),
+    sharedVendorIdsJson: text('shared_vendor_ids_json').default('[]').notNull(),
+    status: text('status').default('Pending').notNull(), // 'Pending' | 'Active' | 'Declined' | 'Ended'
+    respondedAt: text('responded_at'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .$defaultFn(() => new Date())
+      .notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .$defaultFn(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index('idx_tie_ups_requester').on(table.requesterCompanyId),
+    index('idx_tie_ups_target').on(table.targetCompanyId),
+    index('idx_tie_ups_status').on(table.status),
+  ],
+);
+
+// 18. Adopted Partner Vendor Links (Vendors added to a company's roster via tie-ups)
+export const companyVendorLinks = sqliteTable(
+  'company_vendor_links',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    companyId: integer('company_id')
+      .notNull()
+      .references(() => companies.id, { onDelete: 'cascade' }),
+    vendorId: integer('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'cascade' }),
+    sourceCompanyId: integer('source_company_id').references(() => companies.id, {
+      onDelete: 'set null',
+    }),
+    tieUpId: integer('tie_up_id').references(() => companyTieUps.id, { onDelete: 'set null' }),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .$defaultFn(() => new Date())
+      .notNull(),
+  },
+  (table) => [uniqueIndex('uq_company_vendor_link').on(table.companyId, table.vendorId)],
+);

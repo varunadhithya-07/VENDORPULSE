@@ -105,12 +105,12 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
     >
       <div
-        className={`w-full ${maxWidth} bg-white border border-slate-200 rounded-lg shadow-xl my-8`}
+        className={`w-full ${maxWidth} bg-white border border-slate-200 rounded-2xl shadow-2xl my-8`}
       >
         <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-slate-200">
           <div>
@@ -152,11 +152,11 @@ export function ConfirmDialog({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-lg shadow-xl p-6">
+      <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-2xl p-6">
         <div className="flex items-start gap-3">
           <div className={`p-2 rounded-md ${danger ? 'bg-rose-50 text-rose-700' : 'bg-blue-50 text-blue-700'}`}>
             <AlertTriangle className="w-5 h-5" />
@@ -277,7 +277,7 @@ export function ToastBanner({
   const isError = toast.type === 'error';
   return (
     <div
-      className={`fixed bottom-5 right-5 z-50 max-w-md flex items-center gap-3 px-4 py-3 rounded-lg border shadow-lg text-sm ${
+      className={`fixed bottom-5 right-5 z-50 max-w-md flex items-center gap-3 px-4 py-3 rounded-xl border shadow-xl text-sm ${
         isError
           ? 'bg-rose-50 border-rose-200 text-rose-900'
           : 'bg-slate-900 border-slate-800 text-white'

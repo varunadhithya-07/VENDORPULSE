@@ -1,5 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowRight, CalendarClock } from 'lucide-react';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  Briefcase,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardList,
+  CreditCard,
+  FolderKanban,
+  Wallet,
+} from 'lucide-react';
 import { apiFetch, formatCurrency } from '../../lib/api.ts';
 import type {
   AppNotification,
@@ -70,23 +81,94 @@ export function VendorDashboard({
   const { stats } = data;
 
   const kpis = [
-    { label: 'Available Work Opportunities', value: stats.availableWork, tab: 'available-work' },
-    { label: 'Applied Projects', value: stats.appliedProjects, tab: 'applications' },
-    { label: 'Assigned Projects', value: stats.assignedProjects, tab: 'projects' },
-    { label: 'Projects in Progress', value: stats.inProgressProjects, tab: 'progress' },
-    { label: 'Completed Projects', value: stats.completedProjects, tab: 'projects' },
-    { label: 'Pending Payments', value: formatCurrency(stats.pendingPayments), tab: 'payments' },
-    { label: 'Total Earnings', value: formatCurrency(stats.totalEarnings), tab: 'payments' },
     {
-      label: 'Contracts Expiring (≤7 Days)',
+      label: 'Open Opportunities',
+      value: stats.availableWork,
+      tab: 'available-work',
+      icon: Briefcase,
+      tint: 'bg-blue-50 text-blue-700',
+    },
+    {
+      label: 'My Applications',
+      value: stats.appliedProjects,
+      tab: 'applications',
+      icon: ClipboardList,
+      tint: 'bg-indigo-50 text-indigo-700',
+    },
+    {
+      label: 'Assigned Projects',
+      value: stats.assignedProjects,
+      tab: 'projects',
+      icon: FolderKanban,
+      tint: 'bg-sky-50 text-sky-700',
+    },
+    {
+      label: 'In Progress',
+      value: stats.inProgressProjects,
+      tab: 'progress',
+      icon: Activity,
+      tint: 'bg-amber-50 text-amber-700',
+    },
+    {
+      label: 'Completed Projects',
+      value: stats.completedProjects,
+      tab: 'projects',
+      icon: CheckCircle2,
+      tint: 'bg-emerald-50 text-emerald-700',
+    },
+    {
+      label: 'Pending Payments',
+      value: formatCurrency(stats.pendingPayments),
+      tab: 'payments',
+      icon: Wallet,
+      tint: 'bg-slate-100 text-slate-700',
+    },
+    {
+      label: 'Total Earnings',
+      value: formatCurrency(stats.totalEarnings),
+      tab: 'payments',
+      icon: CreditCard,
+      tint: 'bg-emerald-50 text-emerald-700',
+    },
+    {
+      label: 'Expiring ≤ 7 Days',
       value: stats.contractsExpiring7Days,
       tab: 'contracts',
+      icon: CalendarClock,
+      tint: stats.contractsExpiring7Days > 0 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600',
       highlight: stats.contractsExpiring7Days > 0 ? 'amber' : undefined,
     },
   ];
 
   return (
     <div className="space-y-6">
+      {/* Quick Action Banner */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-lg font-bold text-slate-950">Vendor Operations Overview</h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Track assigned deliverables, 7-day contract reminders, earnings, and open work scopes.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => onNavigate('progress')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap"
+          >
+            <span>Update Task Progress</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('available-work')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-colors whitespace-nowrap"
+          >
+            <span>Browse Available Work</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
       {/* Prominent 7-Day Contract Expiry Reminders (DB Date-Driven) */}
       {data.expiringContractsReminder.length > 0 && (
         <div className="bg-amber-50 border border-amber-300 rounded-lg p-5">
@@ -172,23 +254,31 @@ export function VendorDashboard({
 
       {/* 8 KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {kpis.map((kpi) => (
-          <button
-            key={kpi.label}
-            type="button"
-            onClick={() => onNavigate(kpi.tab)}
-            className="text-left p-4 bg-white border border-slate-200 rounded-lg hover:border-slate-300 transition-colors"
-          >
-            <div className="text-xs text-slate-500 truncate">{kpi.label}</div>
-            <div
-              className={`mt-2 text-xl font-bold font-mono-num ${
-                kpi.highlight === 'amber' ? 'text-amber-700' : 'text-slate-950'
-              }`}
+        {kpis.map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <button
+              key={kpi.label}
+              type="button"
+              onClick={() => onNavigate(kpi.tab)}
+              className="text-left p-4 bg-white border border-slate-200 rounded-xl shadow-xs hover:border-blue-300 hover:shadow-sm transition-all flex flex-col justify-between gap-3"
             >
-              {kpi.value}
-            </div>
-          </button>
-        ))}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-500 truncate">{kpi.label}</span>
+                <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${kpi.tint}`}>
+                  <Icon className="w-3.5 h-3.5" />
+                </span>
+              </div>
+              <div
+                className={`text-xl font-bold font-mono-num ${
+                  kpi.highlight === 'amber' ? 'text-amber-700' : 'text-slate-950'
+                }`}
+              >
+                {kpi.value}
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       {/* Active Projects & Quick Status */}
