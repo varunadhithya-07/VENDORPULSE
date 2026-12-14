@@ -249,7 +249,7 @@ export function LandingPage({
               onClick={() => onOpenAuth('company-login')}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 whitespace-nowrap shrink-0"
             >
-              <span>Try Live Demo Sandbox</span>
+              <span>Open Portal Access</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -434,7 +434,7 @@ export function LandingPage({
                 onClick={() => onOpenAuth('company-login')}
                 className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
-                <span>Open Demo Sandbox</span>
+                <span>Open Portal Access</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>

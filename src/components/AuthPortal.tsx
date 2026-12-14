@@ -763,13 +763,10 @@ export function AuthPortal({
               </div>
               <div>
                 <h2 className="text-sm font-bold text-slate-950">
-                  Instant Demo Accounts
+                  Quick Account Access
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Shared password:{' '}
-                  <code className="font-mono-num font-semibold text-blue-700">
-                    {demoAccounts?.demoPasswordHint || 'Demo@1234'}
-                  </code>
+                  One-click sign in for preloaded company and vendor workspaces.
                 </p>
               </div>
             </div>
